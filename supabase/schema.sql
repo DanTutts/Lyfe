@@ -280,6 +280,10 @@ declare hh uuid; me uuid;
 begin
   if auth.uid() is null then raise exception 'Not signed in'; end if;
 
+  -- Already in a household (e.g. a double tap): return that one instead of making another.
+  select household_id into hh from members where user_id = auth.uid() order by created_at limit 1;
+  if hh is not null then return hh; end if;
+
   insert into households (name) values (p_name) returning id into hh;
   insert into members (household_id, user_id, name, colour)
     values (hh, auth.uid(), p_my_name, '#3B6FD6') returning id into me;

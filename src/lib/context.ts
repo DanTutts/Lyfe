@@ -12,11 +12,15 @@ export async function getContext() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: me } = await supabase
+  // If someone belongs to more than one household (for example after a double
+  // tap on "Create household"), use the first one they joined.
+  const { data: memberships } = await supabase
     .from("members")
     .select("*, households(*)")
     .eq("user_id", user.id)
-    .maybeSingle();
+    .order("created_at")
+    .limit(1);
+  const me = memberships?.[0];
   if (!me) redirect("/welcome");
 
   const household = me.households as Household;
