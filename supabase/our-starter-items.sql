@@ -1,6 +1,6 @@
 -- Optional: load our own categories and recurring items.
 -- Run this AFTER you've signed in to Lyfe and created your household.
--- Replace YOUR-CODE with the invite code shown in Lyfe's Settings.
+-- On the line marked CHANGE ME, put the invite code shown in Lyfe's Settings.
 
 do $$
 declare
@@ -9,7 +9,7 @@ declare
   boat uuid;
   cabin uuid;
 begin
-  select id into hh from public.households where invite_code = 'YOUR-CODE';
+  select id into hh from public.households where invite_code = upper(trim('YOUR-CODE')); -- CHANGE ME
   if hh is null then raise exception 'Household not found: check the invite code'; end if;
 
   insert into public.categories (household_id, name, colour, sort)

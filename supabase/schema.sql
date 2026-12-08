@@ -308,3 +308,7 @@ end $$;
 grant execute on function public.create_household(text, text) to authenticated;
 grant execute on function public.join_household(text, text) to authenticated;
 grant execute on function public.roll_over(uuid, date) to authenticated;
+
+-- Let signed-in users reach the tables (row level security above still decides which rows).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
