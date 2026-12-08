@@ -14,7 +14,7 @@ A shared life admin, check-in and family hub for Danny and Corinne, built to gro
 ## How it's built
 
 - Next.js (App Router) on Vercel, styled with Tailwind.
-- Supabase for sign-in (emailed 6-digit code), the Postgres database and row-level security, so each household only ever sees its own data.
+- Supabase for sign-in (email and password), the Postgres database and row-level security, so each household only ever sees its own data.
 - `supabase/schema.sql` creates every table, rule and function. `supabase/upgrade-v2.sql` is only for a database set up before notifications and Talk it out existed. `supabase/nudges-schedule.sql` switches on the 15-minute nudge check. `supabase/our-starter-items.sql` loads our own Boat and Cabin categories and recurring items.
 - Add the app to your phone's home screen from Safari (Share > Add to Home Screen).
 
@@ -23,7 +23,7 @@ A shared life admin, check-in and family hub for Danny and Corinne, built to gro
 Follow the setup guide in the Lyfe docs. In short:
 
 1. Create a Supabase project and run `supabase/schema.sql` in the SQL Editor.
-2. Edit the Magic Link email template so it shows `{{ .Token }}`.
+2. In Authentication, turn off "Confirm email" so you can sign in straight away.
 3. Put this code in a GitHub repository and import it into Vercel with the two variables in `.env.example`.
 4. Add the Vercel address to Supabase's URL settings, then sign in on your phone.
 
