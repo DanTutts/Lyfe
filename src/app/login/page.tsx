@@ -1,15 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { inputClass, primaryButton } from "@/components/ui";
 
 // Email and password sign-in. Works inside the home-screen app on iPhone
 // without needing custom email templates.
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const next = useSearchParams().get("next");
+  const target = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  const joining = target.startsWith("/join");
+  const [mode, setMode] = useState<"signin" | "signup">(joining ? "signup" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +49,7 @@ export default function LoginPage() {
       setBusy(false);
       if (error) return setError(error.message === "Invalid login credentials" ? "That email and password don't match." : error.message);
     }
-    router.replace("/");
+    router.replace(target);
     router.refresh();
   }
 
@@ -45,7 +57,9 @@ export default function LoginPage() {
     <main className="flex min-h-dvh flex-col justify-center gap-8 px-6">
       <div>
         <p className="font-display text-5xl font-semibold text-coral">Lyfe</p>
-        <p className="mt-2 text-lg text-muted">Life admin, check-ins and family, together.</p>
+        <p className="mt-2 text-lg text-muted">
+          {joining ? "You've been invited. Create an account (or sign in) to join your family." : "Life admin, check-ins and family, together."}
+        </p>
       </div>
 
       <div className="grid grid-cols-2 rounded-full bg-white p-1 shadow-[0_1px_0_var(--color-line)]">

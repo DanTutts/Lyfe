@@ -3,13 +3,18 @@ import { getContext } from "@/lib/context";
 import { SPACES } from "@/lib/spaces";
 import { addDays, dueLabel, hourIn } from "@/lib/dates";
 import { Avatar, BottomNav, Icon } from "@/components/ui";
+import { KidHome } from "@/components/kid-home";
+import type { Checkin } from "@/lib/types";
 
 export default async function HomePage() {
-  const { supabase, me, household, members, adults, today } = await getContext();
+  const ctx = await getContext();
+  if (ctx.isChild) return <KidHome ctx={ctx} />;
+  const { supabase, me, household, members, adults, today } = ctx;
+  const kids = members.filter((m) => m.kind === "child" && m.user_id);
 
   const [{ data: spaces }, { data: checkins }, { data: picks }, { data: due }] = await Promise.all([
     supabase.from("spaces").select("key, enabled").eq("household_id", household.id),
-    supabase.from("checkins").select("member_id").eq("household_id", household.id).eq("day", today),
+    supabase.from("checkins").select("*").eq("household_id", household.id).eq("day", today),
     supabase.from("today_picks").select("done").eq("household_id", household.id).eq("day", today),
     supabase
       .from("items")
@@ -69,6 +74,24 @@ export default async function HomePage() {
           {next?.due_date && ` · ${next.title}: ${dueLabel(next.due_date, today).toLowerCase()}`}
         </span>
       </Link>
+
+      {kids.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-[22px] bg-white p-4 shadow-[0_1px_0_var(--color-line)]">
+          <p className="font-display text-lg font-semibold">Kids today</p>
+          {kids.map((k) => {
+            const c = ((checkins ?? []) as Checkin[]).find((x) => x.member_id === k.id);
+            return (
+              <div key={k.id} className="flex items-start gap-3">
+                <Avatar member={k} size={32} />
+                <p className="text-[15px]">
+                  <b>{k.name}</b>{" "}
+                  {c ? `feels ${c.mood}/5${c.one_line ? `: ${c.one_line}` : ""}${c.needs.length ? ` · would like ${c.needs.join(", ").toLowerCase()}` : ""}` : "hasn't shared a check-in today"}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <h2 className="font-display text-xl font-semibold">Your spaces</h2>
       <div className="grid grid-cols-2 gap-3">

@@ -1,4 +1,4 @@
-import { getContext } from "@/lib/context";
+import { getAdultContext as getContext } from "@/lib/context";
 import { talkEnabled } from "@/lib/talk";
 import type { Category } from "@/lib/types";
 import { Page } from "@/components/ui";

@@ -11,6 +11,10 @@ export type Member = {
   user_id: string | null;
   name: string;
   kind: "adult" | "child";
+  role: "admin" | "member";
+  email: string | null;
+  can_see_spaces: string[];
+  can_see_categories: string[];
   colour: string;
   plan_time: string;
   checkin_time: string;
@@ -30,7 +34,7 @@ export type Item = {
   notes: string | null;
   category_id: string | null;
   owner_id: string | null;
-  state: "inbox" | "backlog" | "done" | "snoozed" | "dropped";
+  state: "suggested" | "inbox" | "backlog" | "done" | "snoozed" | "dropped";
   size: "quick" | "medium" | "big" | null;
   due_date: string | null;
   repeat_rule: "weekly" | "monthly" | "quarterly" | "yearly" | null;
@@ -61,6 +65,7 @@ export type Checkin = {
   needs: string[];
   question: string | null;
   answer: string | null;
+  shared: boolean;
 };
 
 export type Prompt = {
@@ -68,4 +73,16 @@ export type Prompt = {
   kind: "question" | "us";
   text: string;
   active: boolean;
+};
+
+export type Invite = {
+  id: string;
+  code: string;
+  name: string;
+  email: string | null;
+  kind: "adult" | "child";
+  member_id: string | null;
+  make_admin: boolean;
+  used_at: string | null;
+  expires_at: string;
 };

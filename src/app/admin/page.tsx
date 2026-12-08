@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getContext } from "@/lib/context";
+import { getAdultContext as getContext } from "@/lib/context";
 import { addDays, dueLabel, longDay } from "@/lib/dates";
 import type { Pick } from "@/lib/types";
 import { Card, Page, SectionTitle } from "@/components/ui";

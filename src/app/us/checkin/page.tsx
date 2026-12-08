@@ -1,4 +1,4 @@
-import { getContext } from "@/lib/context";
+import { getAdultContext as getContext } from "@/lib/context";
 import { saveCheckin } from "@/app/actions";
 import { dayNumber } from "@/lib/dates";
 import { NEEDS } from "@/lib/spaces";

@@ -31,10 +31,13 @@ export async function getContext() {
     .order("created_at");
 
   const family = (members ?? []) as Member[];
+  const self = me as Member;
   return {
     supabase,
     user,
-    me: me as Member,
+    me: self,
+    isAdmin: self.role === "admin",
+    isChild: self.kind === "child",
     household,
     members: family,
     adults: family.filter((m) => m.kind === "adult" && m.user_id),
@@ -43,3 +46,16 @@ export async function getContext() {
 }
 
 export type Context = Awaited<ReturnType<typeof getContext>>;
+
+// Pages only grown-ups use: send children back to their home screen.
+export async function getAdultContext() {
+  const ctx = await getContext();
+  if (ctx.isChild) redirect("/");
+  return ctx;
+}
+
+export async function getAdminContext() {
+  const ctx = await getContext();
+  if (!ctx.isAdmin) redirect("/settings");
+  return ctx;
+}

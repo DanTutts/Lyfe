@@ -6,12 +6,14 @@ export function Page({
   kicker,
   back,
   nav,
+  kid = false,
   children,
 }: {
   title: string;
   kicker?: string;
   back?: string;
-  nav?: "today" | "dump" | "us" | "home";
+  nav?: "today" | "dump" | "us" | "home" | "me";
+  kid?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -26,20 +28,26 @@ export function Page({
         <h1 className="font-display text-[30px] font-semibold leading-tight">{title}</h1>
       </header>
       {children}
-      {nav && <BottomNav active={nav} />}
+      {nav && <BottomNav active={nav} kid={kid} />}
     </div>
   );
 }
 
-export function BottomNav({ active }: { active: string }) {
-  const tabs = [
-    { key: "home", href: "/", label: "Home", icon: "home" as const },
-    { key: "today", href: "/admin", label: "Today", icon: "sun" as const },
-    { key: "dump", href: "/admin/dump", label: "Brain dump", icon: "bulb" as const },
-    { key: "us", href: "/us", label: "Us", icon: "heart" as const },
-  ];
+export function BottomNav({ active, kid = false }: { active: string; kid?: boolean }) {
+  const tabs = kid
+    ? [
+        { key: "home", href: "/", label: "Home", icon: "home" as const },
+        { key: "me", href: "/me", label: "Check-in", icon: "heart" as const },
+        { key: "dump", href: "/admin/dump", label: "Suggest", icon: "bulb" as const },
+      ]
+    : [
+        { key: "home", href: "/", label: "Home", icon: "home" as const },
+        { key: "today", href: "/admin", label: "Today", icon: "sun" as const },
+        { key: "dump", href: "/admin/dump", label: "Brain dump", icon: "bulb" as const },
+        { key: "us", href: "/us", label: "Us", icon: "heart" as const },
+      ];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 mx-auto grid max-w-md grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
+    <nav className={`fixed inset-x-0 bottom-0 z-10 mx-auto grid max-w-md ${kid ? "grid-cols-3" : "grid-cols-4"} border-t border-line bg-white pb-[env(safe-area-inset-bottom)]`}>
       {tabs.map((t) => (
         <Link
           key={t.key}

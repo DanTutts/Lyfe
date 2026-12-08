@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getContext } from "@/lib/context";
+import { getAdultContext as getContext } from "@/lib/context";
 import { addPick, addUsIdea, resolveRollover } from "@/app/actions";
 import { daysBetween, dayNumber, dueLabel } from "@/lib/dates";
 import type { Item, Pick, Prompt } from "@/lib/types";

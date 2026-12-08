@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getContext } from "@/lib/context";
+import { getAdultContext as getContext } from "@/lib/context";
 import { saveWeekly } from "@/app/actions";
 import { addDays, dayNumber, prettyDay, weekStart, weekdayLetter } from "@/lib/dates";
 import { TALK_PROMPTS } from "@/lib/spaces";

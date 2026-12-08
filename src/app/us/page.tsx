@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getContext } from "@/lib/context";
+import { getAdultContext as getContext } from "@/lib/context";
 import { react } from "@/app/actions";
 import { addDays, longDay } from "@/lib/dates";
 import type { Checkin } from "@/lib/types";

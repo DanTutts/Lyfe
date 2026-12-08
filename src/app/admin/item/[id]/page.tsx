@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { getContext } from "@/lib/context";
-import { addPick, deleteItem, updateItem } from "@/app/actions";
+import { addPick, deleteItem, suggestChange, updateItem } from "@/app/actions";
+import { dueLabel } from "@/lib/dates";
+import { SubmitButton } from "@/components/submit-button";
 import type { Category, Item } from "@/lib/types";
 import { Card, Page, inputClass, primaryButton, secondaryButton } from "@/components/ui";
 
@@ -15,7 +17,7 @@ export default async function ItemPage({
 }) {
   const { id } = await params;
   const { back = "/admin/dump" } = await searchParams;
-  const { supabase, me, household, adults, today } = await getContext();
+  const { supabase, me, household, adults, today, isChild } = await getContext();
 
   const [{ data: itemData }, { data: catsData }, { data: pick }] = await Promise.all([
     supabase.from("items").select("*").eq("id", id).maybeSingle(),
@@ -25,6 +27,29 @@ export default async function ItemPage({
   if (!itemData) notFound();
   const item = itemData as Item;
   const categories = (catsData ?? []) as Category[];
+
+  // Children can look, and suggest a change for a parent to approve.
+  if (isChild) {
+    const cat = categories.find((c) => c.id === item.category_id);
+    return (
+      <Page title={item.title} kicker={cat?.name ?? "To-do"} back={back} nav="dump" kid>
+        <Card className="flex flex-col gap-1.5">
+          {item.due_date && <p className="font-bold text-rust">{dueLabel(item.due_date, today)}</p>}
+          <p>{item.notes || "No notes."}</p>
+        </Card>
+        <form action={suggestChange} className="flex flex-col gap-3">
+          <input type="hidden" name="title" value={item.title} />
+          <input type="hidden" name="category_id" value={item.category_id ?? ""} />
+          <input type="hidden" name="back" value="/admin/dump" />
+          <label className={label}>
+            Suggest a change
+            <textarea name="note" rows={3} required placeholder="What should change? Mum or Dad will see it." className={`${inputClass} h-auto py-3`} />
+          </label>
+          <SubmitButton className={primaryButton} pendingText="Sending...">Send suggestion</SubmitButton>
+        </form>
+      </Page>
+    );
+  }
 
   return (
     <Page title={item.state === "inbox" ? "Sort this item" : "Edit item"} back={back}>

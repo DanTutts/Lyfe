@@ -28,3 +28,15 @@ export const TALK_PROMPTS = [
 ];
 
 export const NEEDS = ["Quiet time", "A hand with dinner", "A hug", "Just to vent", "Some fun"];
+
+export const KID_QUESTIONS = [
+  "What was the best bit of your day?",
+  "What made you laugh today?",
+  "Is anything worrying you?",
+  "What are you looking forward to?",
+  "Who were you kind to today?",
+  "What would make tomorrow great?",
+  "What's something new you learned?",
+];
+
+export const KID_NEEDS = ["A hug", "Help with something", "Some quiet time", "To talk", "Some fun"];

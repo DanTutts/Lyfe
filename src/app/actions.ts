@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getContext } from "@/lib/context";
+import { getAdminContext, getContext } from "@/lib/context";
 import { addDays, nextDue, weekStart } from "@/lib/dates";
 import { sendToMembers } from "@/lib/push";
 import { MAX_RAMBLE, proposeItems, talkEnabled, type Proposal, type TalkInput } from "@/lib/talk";
@@ -34,7 +34,10 @@ export async function joinHousehold(fd: FormData) {
     p_code: str(fd, "code"),
     p_my_name: str(fd, "name"),
   });
-  if (error) redirect(`/welcome?error=${encodeURIComponent(error.message)}`);
+  if (error) {
+    const from = str(fd, "from");
+    redirect(from === "join" ? `/join?code=${encodeURIComponent(str(fd, "code"))}&error=${encodeURIComponent(error.message)}` : `/welcome?error=${encodeURIComponent(error.message)}`);
+  }
   done("/");
 }
 
@@ -47,7 +50,7 @@ export async function signOut() {
 // ---------------------------------------------------------------- items
 
 export async function addItem(fd: FormData) {
-  const { supabase, me, household } = await getContext();
+  const { supabase, me, household, isChild } = await getContext();
   const title = str(fd, "title");
   if (!title) return;
   const category = orNull(str(fd, "category_id"));
@@ -55,7 +58,8 @@ export async function addItem(fd: FormData) {
     household_id: household.id,
     title,
     category_id: category,
-    state: category ? "backlog" : "inbox",
+    // Children's ideas go to a parent to approve first.
+    state: isChild ? "suggested" : category ? "backlog" : "inbox",
     created_by: me.id,
   });
   done();
@@ -290,19 +294,6 @@ export async function updateMe(fd: FormData) {
   done("/settings?saved=1");
 }
 
-export async function addMember(fd: FormData) {
-  const { supabase, household } = await getContext();
-  const name = str(fd, "name");
-  if (!name) return;
-  await supabase.from("members").insert({
-    household_id: household.id,
-    name,
-    kind: "child",
-    colour: str(fd, "colour") || "#2A9D8F",
-  });
-  done();
-}
-
 export async function addCategory(fd: FormData) {
   const { supabase, household } = await getContext();
   const name = str(fd, "name");
@@ -423,4 +414,138 @@ export async function saveTalkItems(items: TalkItem[]) {
     }));
   if (rows.length) await supabase.from("items").insert(rows);
   done("/admin/dump?added=" + rows.length);
+}
+
+// ---------------------------------------------------------------- family
+
+const COLOURS = { adult: "#E8613C", child: "#2A9D8F" };
+
+export async function addPerson(fd: FormData) {
+  const { supabase, household, me } = await getAdminContext();
+  const name = str(fd, "name");
+  const type = str(fd, "type"); // adult | child_login | child_no_login
+  if (!name) return;
+
+  if (type === "child_no_login") {
+    const { data } = await supabase
+      .from("members")
+      .insert({ household_id: household.id, name, kind: "child", colour: COLOURS.child })
+      .select("id")
+      .single();
+    done(data ? `/settings/people/${data.id}?new=1` : "/settings");
+  }
+
+  const { data: invite, error } = await supabase
+    .from("invites")
+    .insert({
+      household_id: household.id,
+      name,
+      email: orNull(str(fd, "email")),
+      kind: type === "child_login" ? "child" : "adult",
+      make_admin: type === "adult" && fd.get("make_admin") === "on",
+      created_by: me.id,
+    })
+    .select("id")
+    .single();
+  if (error || !invite) redirect(`/settings/people/new?error=${encodeURIComponent(error?.message ?? "Couldn't create the invite")}`);
+  done(`/settings/invite/${invite.id}`);
+}
+
+export async function inviteExistingChild(fd: FormData) {
+  const { supabase, household, me } = await getAdminContext();
+  const memberId = str(fd, "member_id");
+  const { data: child } = await supabase.from("members").select("name").eq("id", memberId).single();
+  if (!child) return;
+  const { data: invite } = await supabase
+    .from("invites")
+    .insert({ household_id: household.id, name: child.name, email: orNull(str(fd, "email")), kind: "child", member_id: memberId, created_by: me.id })
+    .select("id")
+    .single();
+  done(invite ? `/settings/invite/${invite.id}` : "/settings");
+}
+
+export async function cancelInvite(fd: FormData) {
+  const { supabase } = await getAdminContext();
+  await supabase.from("invites").delete().eq("id", str(fd, "id"));
+  done("/settings#family");
+}
+
+export async function updateMember(fd: FormData) {
+  const { supabase, me } = await getAdminContext();
+  const id = str(fd, "id");
+  const { data: m } = await supabase.from("members").select("kind").eq("id", id).single();
+  if (!m) return;
+  const update: Record<string, unknown> = {
+    name: str(fd, "name"),
+    colour: str(fd, "colour") || undefined,
+  };
+  if (m.kind === "child") {
+    update.can_see_spaces = fd.getAll("spaces").map(String);
+    update.can_see_categories = fd.getAll("categories").map(String);
+  } else if (id !== me.id && m) {
+    update.role = fd.get("admin") === "on" ? "admin" : "member";
+  }
+  await supabase.from("members").update(update).eq("id", id);
+  done("/settings?saved=1#family");
+}
+
+export async function removeMember(fd: FormData) {
+  const { supabase, me } = await getAdminContext();
+  const id = str(fd, "id");
+  if (id === me.id) return;
+  await supabase.from("members").delete().eq("id", id);
+  done("/settings#family");
+}
+
+// ---------------------------------------------------------------- kids
+
+export async function approveSuggestion(fd: FormData) {
+  const { supabase } = await getContext();
+  const { data: item } = await supabase.from("items").select("category_id").eq("id", str(fd, "id")).single();
+  await supabase
+    .from("items")
+    .update({ state: item?.category_id ? "backlog" : "inbox" })
+    .eq("id", str(fd, "id"));
+  done();
+}
+
+export async function declineSuggestion(fd: FormData) {
+  const { supabase } = await getContext();
+  await supabase.from("items").update({ state: "dropped" }).eq("id", str(fd, "id"));
+  done();
+}
+
+export async function suggestChange(fd: FormData) {
+  const { supabase, household, me } = await getContext();
+  const note = str(fd, "note");
+  if (!note) return;
+  await supabase.from("items").insert({
+    household_id: household.id,
+    title: `Change to "${str(fd, "title")}"`,
+    notes: note,
+    category_id: orNull(str(fd, "category_id")),
+    state: "suggested",
+    created_by: me.id,
+  });
+  done(`${str(fd, "back") || "/admin/dump"}?suggested=1`);
+}
+
+export async function saveKidCheckin(fd: FormData) {
+  const { supabase, household, me, today } = await getContext();
+  const needs = fd.getAll("needs").map(String);
+  await supabase.from("checkins").upsert(
+    {
+      household_id: household.id,
+      member_id: me.id,
+      day: today,
+      mood: Number(str(fd, "mood") || 3),
+      one_line: orNull(str(fd, "one_line")),
+      needs,
+      question: orNull(str(fd, "question")),
+      answer: orNull(str(fd, "answer")),
+      shared: str(fd, "shared") !== "no",
+    },
+    { onConflict: "member_id,day" },
+  );
+  done("/me?saved=1");
 }
