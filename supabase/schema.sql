@@ -388,3 +388,5 @@ grant execute on function public.roll_over(uuid, date) to authenticated;
 -- Let signed-in users reach the tables (row level security above still decides which rows).
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
+-- The server's secret key (used only for sending notifications) needs the same reach.
+grant select, insert, update, delete on all tables in schema public to service_role;

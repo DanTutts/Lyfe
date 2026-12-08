@@ -75,3 +75,4 @@ end $$;
 
 grant execute on function public.use_ai_quota(uuid, date, int) to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to service_role;
