@@ -1,26 +1,35 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ink: #2b2340;
+  --color-muted: #6b5e7a;
+  --color-cream: #fff8f1;
+  --color-line: #efe3d6;
+  --color-coral: #e8613c;
+  --color-coral-soft: #ffe8d6;
+  --color-rust: #c2410c;
+  --color-blue: #3b6fd6;
+  --color-sun: #ffd166;
+  --color-sun-soft: #fff3c4;
+  --color-lilac: #efe8fa;
+  --color-plum: #5b3a99;
+  --font-sans: "Nunito Variable", system-ui, sans-serif;
+  --font-display: "Fredoka Variable", system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Nunito Variable", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px; /* stops iPhone zooming into fields */
 }

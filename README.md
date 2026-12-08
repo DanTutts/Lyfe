@@ -1,36 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lyfe
 
-## Getting Started
+A shared life admin, check-in and family hub for Danny and Corinne, built to grow into an App Store product.
 
-First, run the development server:
+## What's in version 1
+
+- **Home hub** with a tile for each space. Life admin and Us are live; calendar, budget, meals and shopping show as coming soon.
+- **Life admin:** brain dump with an inbox, six core categories plus your own, recurring items with due dates, a morning plan that suggests 3 items each and 1 for the two of you, and a Today list where unfinished items roll over.
+- **Us:** a daily check-in (mood, energy, one line, appreciation, needs, a rotating question, an optional private note). Answers unlock once you've both checked in. Reactions and replies, a streak, and the Sunday "state of us" session.
+- **Family:** add children or other family members without a login; adults join with the invite code.
+
+## How it's built
+
+- Next.js (App Router) on Vercel, styled with Tailwind.
+- Supabase for sign-in (emailed 6-digit code), the Postgres database and row-level security, so each household only ever sees its own data.
+- `supabase/schema.sql` creates every table, rule and function. `supabase/our-starter-items.sql` loads our own Boat and Cabin categories and recurring items.
+- Add the app to your phone's home screen from Safari (Share > Add to Home Screen).
+
+## Setting it up
+
+Follow the setup guide in the Lyfe docs. In short:
+
+1. Create a Supabase project and run `supabase/schema.sql` in the SQL Editor.
+2. Edit the Magic Link email template so it shows `{{ .Token }}`.
+3. Put this code in a GitHub repository and import it into Vercel with the two variables in `.env.example`.
+4. Add the Vercel address to Supabase's URL settings, then sign in on your phone.
+
+## Running it on a computer
 
 ```bash
+cp .env.example .env.local   # then fill in your Supabase URL and key
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Adding a new space later
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Add it to `SPACES` in `src/lib/spaces.ts`.
+2. Build its pages under `src/app/<space>/`, using the shared household, members and categories.
+3. Switch it on for a household in the `spaces` table.
