@@ -29,7 +29,8 @@ export default async function TodayPage() {
       .limit(5),
   ]);
 
-  const picks = (picksData ?? []) as Pick[];
+  // "Just me" items belonging to someone else come back empty: leave them out.
+  const picks = ((picksData ?? []) as Pick[]).filter((p) => p.items);
   const mine = picks.filter((p) => p.member_id === me.id);
   const lanes = [me, ...adults.filter((a) => a.id !== me.id)];
   const usPicks = picks.filter((p) => p.member_id === null);

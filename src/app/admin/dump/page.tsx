@@ -11,7 +11,8 @@ function ageLabel(days: number) {
   return `${days} days ago`;
 }
 
-export default async function BrainDumpPage() {
+export default async function BrainDumpPage({ searchParams }: { searchParams: Promise<{ added?: string }> }) {
+  const { added } = await searchParams;
   const { supabase, household, members, today } = await getContext();
 
   const [{ data: itemsData }, { data: catsData }] = await Promise.all([
@@ -38,6 +39,15 @@ export default async function BrainDumpPage() {
           <Icon name="plus" size={22} color="#fff" stroke={3} />
         </button>
       </form>
+
+      <Link href="/admin/talk" className="flex items-center gap-3 rounded-[20px] bg-ink p-4 text-white">
+        <Icon name="bulb" size={26} color="#FFD166" />
+        <span className="flex flex-col">
+          <span className="font-display text-lg font-semibold">Talk it out</span>
+          <span className="text-sm text-[#D9D2E6]">Ramble for a minute, Lyfe sorts it for you</span>
+        </span>
+      </Link>
+      {added && <p className="rounded-2xl bg-[#E8F5EC] p-3 text-sm font-bold text-[#276140]">Added {added} item{added === "1" ? "" : "s"}.</p>}
 
       <section className="flex flex-col gap-2.5">
         <SectionTitle>Inbox · to sort ({inbox.length})</SectionTitle>

@@ -1,6 +1,7 @@
 import { getContext } from "@/lib/context";
 import { addCategory, addMember, addPrompt, retirePrompt, signOut, updateMe } from "@/app/actions";
 import type { Category, Prompt } from "@/lib/types";
+import { NotificationsToggle } from "@/components/notifications-toggle";
 import { Avatar, Card, Page, SectionTitle, inputClass, primaryButton, secondaryButton } from "@/components/ui";
 
 const label = "flex flex-col gap-1 text-[15px] font-extrabold";
@@ -56,7 +57,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </fieldset>
           <button className={primaryButton}>Save</button>
         </form>
-        <p className="text-xs text-muted">Nudges arrive once notifications are switched on in the next build step.</p>
+        <NotificationsToggle />
       </section>
 
       <section id="family" className="flex flex-col gap-3">

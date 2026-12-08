@@ -78,6 +78,13 @@ export default async function ItemPage({
           Due date
           <input type="date" name="due_date" defaultValue={item.due_date ?? ""} className={inputClass} />
         </label>
+        <label className="flex items-center gap-3 rounded-2xl bg-lilac p-3.5 text-[15px] font-extrabold">
+          <input type="checkbox" name="just_me" defaultChecked={item.private_to === me.id} className="h-5 w-5 accent-[#5B3A99]" />
+          <span>
+            Just me
+            <span className="block text-sm font-semibold text-muted">Hidden from everyone else, for gifts and surprises</span>
+          </span>
+        </label>
         <label className={label}>
           Notes
           <textarea name="notes" rows={3} defaultValue={item.notes ?? ""} className={`${inputClass} h-auto py-3`} />

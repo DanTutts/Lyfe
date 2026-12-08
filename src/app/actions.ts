@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getContext } from "@/lib/context";
 import { addDays, nextDue, weekStart } from "@/lib/dates";
+import { sendToMembers } from "@/lib/push";
+import { MAX_RAMBLE, proposeItems, talkEnabled, type Proposal, type TalkInput } from "@/lib/talk";
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 const orNull = (v: string) => (v === "" ? null : v);
@@ -60,7 +62,7 @@ export async function addItem(fd: FormData) {
 }
 
 export async function updateItem(fd: FormData) {
-  const { supabase, today } = await getContext();
+  const { supabase, me, today } = await getContext();
   const id = str(fd, "id");
   const category = orNull(str(fd, "category_id"));
   const repeat = orNull(str(fd, "repeat_rule"));
@@ -76,6 +78,7 @@ export async function updateItem(fd: FormData) {
       size: orNull(str(fd, "size")),
       due_date: due,
       repeat_rule: repeat,
+      private_to: fd.get("just_me") ? me.id : null,
       state: category ? "backlog" : "inbox",
     })
     .eq("id", id);
@@ -184,7 +187,8 @@ export async function resolveRollover(fd: FormData) {
 // ---------------------------------------------------------------- check-ins
 
 export async function saveCheckin(fd: FormData) {
-  const { supabase, household, me, today } = await getContext();
+  const { supabase, household, me, adults, today } = await getContext();
+  const { data: before } = await supabase.from("checkins").select("id").eq("member_id", me.id).eq("day", today).maybeSingle();
   const needs = fd.getAll("needs").map(String);
   const other = str(fd, "need_other");
   if (other) needs.push(other);
@@ -208,6 +212,19 @@ export async function saveCheckin(fd: FormData) {
   const note = str(fd, "private_note");
   if (note) {
     await supabase.from("private_notes").upsert({ day: today, body: note }, { onConflict: "user_id,day" });
+  }
+
+  // First check-in of the day from the last person in: tell the others it's time to reveal.
+  if (!before) {
+    const { data: todays } = await supabase.from("checkins").select("member_id").eq("household_id", household.id).eq("day", today);
+    const inNow = new Set((todays ?? []).map((c) => c.member_id));
+    const others = adults.filter((a) => a.id !== me.id);
+    if (others.length > 0 && others.every((a) => inNow.has(a.id))) {
+      await sendToMembers(
+        others.map((a) => a.id),
+        { title: "You've both checked in", body: `Tap to see what ${me.name} said.`, url: "/us" },
+      ).catch(() => 0);
+    }
   }
   done("/us");
 }
@@ -316,4 +333,94 @@ export async function retirePrompt(fd: FormData) {
   const { supabase } = await getContext();
   await supabase.from("prompts").update({ active: false }).eq("id", str(fd, "id"));
   done();
+}
+
+// ---------------------------------------------------------------- notifications
+
+export async function savePushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+  const { supabase, me } = await getContext();
+  await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+  const { error } = await supabase.from("push_subscriptions").insert({
+    member_id: me.id,
+    endpoint: sub.endpoint,
+    p256dh: sub.keys.p256dh,
+    auth: sub.keys.auth,
+  });
+  return { ok: !error };
+}
+
+export async function removePushSubscription(endpoint: string) {
+  const { supabase } = await getContext();
+  await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  return { ok: true };
+}
+
+export async function sendTestPush() {
+  const { me } = await getContext();
+  const reached = await sendToMembers([me.id], { title: "Lyfe is set up", body: "Nudges will arrive at your chosen times.", url: "/" });
+  return { reached };
+}
+
+// ---------------------------------------------------------------- talk it out
+
+const TALK_DAILY_LIMIT = Number(process.env.TALK_DAILY_LIMIT || 40);
+
+export async function talkItOut(input: TalkInput): Promise<{ proposal?: Proposal; error?: string }> {
+  if (!talkEnabled()) return { error: "Talk it out isn't switched on yet." };
+  if (!input.ramble.trim()) return { error: "Say or type something first." };
+  if (input.ramble.length > MAX_RAMBLE) return { error: "That's a lot! Try it in two goes." };
+
+  const { supabase, me, household, members, adults, today } = await getContext();
+  const { data: allowed } = await supabase.rpc("use_ai_quota", {
+    p_household: household.id,
+    p_day: today,
+    p_limit: TALK_DAILY_LIMIT,
+  });
+  if (!allowed) return { error: "You've reached today's Talk it out limit. Add things by hand until tomorrow." };
+
+  const { data: cats } = await supabase.from("categories").select("name").eq("household_id", household.id).order("sort");
+  try {
+    const proposal = await proposeItems(input, {
+      me: me.name,
+      partner: adults.find((a) => a.id !== me.id)?.name ?? null,
+      adults: adults.map((a) => a.name),
+      family: members.map((m) => m.name),
+      categories: (cats ?? []).map((c) => c.name),
+      today,
+    });
+    return { proposal };
+  } catch {
+    return { error: "Couldn't sort that just now. Try again in a minute." };
+  }
+}
+
+export type TalkItem = {
+  title: string;
+  category_id: string | null;
+  owner_id: string | null;
+  due_date: string | null;
+  repeat_rule: string | null;
+  size: string | null;
+  just_me: boolean;
+};
+
+export async function saveTalkItems(items: TalkItem[]) {
+  const { supabase, me, household } = await getContext();
+  const rows = items
+    .filter((i) => i.title.trim())
+    .slice(0, 25)
+    .map((i) => ({
+      household_id: household.id,
+      title: i.title.trim().slice(0, 200),
+      category_id: i.category_id,
+      owner_id: i.owner_id,
+      due_date: i.due_date,
+      repeat_rule: i.repeat_rule,
+      size: i.size,
+      private_to: i.just_me ? me.id : null,
+      state: i.category_id ? "backlog" : "inbox",
+      created_by: me.id,
+    }));
+  if (rows.length) await supabase.from("items").insert(rows);
+  done("/admin/dump?added=" + rows.length);
 }

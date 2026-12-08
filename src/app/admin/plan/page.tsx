@@ -34,7 +34,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   ]);
 
   const items = (itemsData ?? []) as Item[];
-  const picks = (picksData ?? []) as Pick[];
+  // "Just me" items belonging to someone else come back empty: leave them out.
+  const picks = ((picksData ?? []) as Pick[]).filter((p) => p.items);
   const pickedIds = new Set(picks.map((p) => p.item_id));
   const myPicks = picks.filter((p) => p.member_id === me.id);
   const hasUs = picks.some((p) => p.member_id === null);

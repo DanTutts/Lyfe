@@ -7,13 +7,15 @@ A shared life admin, check-in and family hub for Danny and Corinne, built to gro
 - **Home hub** with a tile for each space. Life admin and Us are live; calendar, budget, meals and shopping show as coming soon.
 - **Life admin:** brain dump with an inbox, six core categories plus your own, recurring items with due dates, a morning plan that suggests 3 items each and 1 for the two of you, and a Today list where unfinished items roll over.
 - **Us:** a daily check-in (mood, energy, one line, appreciation, needs, a rotating question, an optional private note). Answers unlock once you've both checked in. Reactions and replies, a streak, and the Sunday "state of us" session.
+- **Notifications:** morning plan and evening check-in nudges at each person's own times, a 30-day and 7-day heads-up on due dates, a "you've both checked in" alert and a Sunday reminder. Sent every 15 minutes by Supabase's scheduler calling `/api/nudges`.
+- **Talk it out:** speak or type a ramble; Claude splits it into items with categories, owners and dates, asks up to two questions, and nothing is saved until you approve. "Just me" items stay hidden from everyone else.
 - **Family:** add children or other family members without a login; adults join with the invite code.
 
 ## How it's built
 
 - Next.js (App Router) on Vercel, styled with Tailwind.
 - Supabase for sign-in (emailed 6-digit code), the Postgres database and row-level security, so each household only ever sees its own data.
-- `supabase/schema.sql` creates every table, rule and function. `supabase/our-starter-items.sql` loads our own Boat and Cabin categories and recurring items.
+- `supabase/schema.sql` creates every table, rule and function. `supabase/upgrade-v2.sql` is only for a database set up before notifications and Talk it out existed. `supabase/nudges-schedule.sql` switches on the 15-minute nudge check. `supabase/our-starter-items.sql` loads our own Boat and Cabin categories and recurring items.
 - Add the app to your phone's home screen from Safari (Share > Add to Home Screen).
 
 ## Setting it up

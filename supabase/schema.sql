@@ -61,6 +61,7 @@ create table if not exists public.items (
   repeat_rule text check (repeat_rule in ('weekly', 'monthly', 'quarterly', 'yearly')),
   rollover_count int not null default 0,
   snoozed_until date,
+  private_to uuid references public.members on delete cascade, -- set = "Just me": only that person sees it
   created_by uuid references public.members on delete set null,
   created_at timestamptz not null default now(),
   done_at timestamptz
@@ -137,6 +138,35 @@ create table if not exists public.weekly_sessions (
   unique (household_id, week_start)
 );
 
+
+-- Each phone that has switched on notifications.
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  member_id uuid not null references public.members on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+
+-- Which nudges have gone out, so nobody gets the same one twice.
+create table if not exists public.nudge_log (
+  member_id uuid not null references public.members on delete cascade,
+  kind text not null,
+  day date not null,
+  sent_at timestamptz not null default now(),
+  primary key (member_id, kind, day)
+);
+
+-- How many Talk it out requests a household has made each day.
+create table if not exists public.ai_usage (
+  household_id uuid not null references public.households on delete cascade,
+  day date not null,
+  count int not null default 0,
+  primary key (household_id, day)
+);
+
 create index if not exists items_household_state on public.items (household_id, state);
 create index if not exists picks_household_day on public.today_picks (household_id, day);
 create index if not exists checkins_household_day on public.checkins (household_id, day);
@@ -179,6 +209,9 @@ alter table public.private_notes enable row level security;
 alter table public.reactions enable row level security;
 alter table public.prompts enable row level security;
 alter table public.weekly_sessions enable row level security;
+alter table public.push_subscriptions enable row level security;
+alter table public.nudge_log enable row level security; -- no policies: only the server's secret key reaches it
+alter table public.ai_usage enable row level security;  -- no policies: changed only through use_ai_quota()
 
 create policy "households: members read" on public.households
   for select using (id in (select public.my_household_ids()));
@@ -188,7 +221,7 @@ create policy "households: members update" on public.households
 do $$
 declare t text;
 begin
-  foreach t in array array['members', 'spaces', 'categories', 'items', 'today_picks', 'reactions', 'prompts', 'weekly_sessions'] loop
+  foreach t in array array['members', 'spaces', 'categories', 'today_picks', 'reactions', 'prompts', 'weekly_sessions'] loop
     execute format(
       'create policy "%1$s: household" on public.%1$I for all using (household_id in (select public.my_household_ids())) with check (household_id in (select public.my_household_ids()))',
       t);
@@ -205,6 +238,34 @@ create policy "checkins: write own" on public.checkins
   for insert with check (member_id = public.my_member_id(household_id));
 create policy "checkins: update own" on public.checkins
   for update using (member_id = public.my_member_id(household_id));
+
+-- Items: the household sees everything except "Just me" items belonging to someone else.
+create policy "items: read" on public.items
+  for select using (
+    household_id in (select public.my_household_ids())
+    and (private_to is null or private_to = public.my_member_id(household_id))
+  );
+create policy "items: add" on public.items
+  for insert with check (
+    household_id in (select public.my_household_ids())
+    and (private_to is null or private_to = public.my_member_id(household_id))
+  );
+create policy "items: change" on public.items
+  for update using (
+    household_id in (select public.my_household_ids())
+    and (private_to is null or private_to = public.my_member_id(household_id))
+  ) with check (
+    household_id in (select public.my_household_ids())
+    and (private_to is null or private_to = public.my_member_id(household_id))
+  );
+create policy "items: delete" on public.items
+  for delete using (
+    household_id in (select public.my_household_ids())
+    and (private_to is null or private_to = public.my_member_id(household_id))
+  );
+
+create policy "push: owner only" on public.push_subscriptions
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 create policy "private notes: owner only" on public.private_notes
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
@@ -305,6 +366,21 @@ begin
     where household_id = p_household and day < p_day and not done and not rolled;
 end $$;
 
+-- Counts a Talk it out request; returns false once the daily limit is reached.
+create or replace function public.use_ai_quota(p_household uuid, p_day date, p_limit int)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare used int;
+begin
+  if p_household not in (select my_household_ids()) then return false; end if;
+  insert into ai_usage (household_id, day, count) values (p_household, p_day, 0)
+    on conflict (household_id, day) do nothing;
+  update ai_usage set count = count + 1
+    where household_id = p_household and day = p_day and count < p_limit
+    returning count into used;
+  return used is not null;
+end $$;
+
+grant execute on function public.use_ai_quota(uuid, date, int) to authenticated;
 grant execute on function public.create_household(text, text) to authenticated;
 grant execute on function public.join_household(text, text) to authenticated;
 grant execute on function public.roll_over(uuid, date) to authenticated;

@@ -35,6 +35,7 @@ export type Item = {
   due_date: string | null;
   repeat_rule: "weekly" | "monthly" | "quarterly" | "yearly" | null;
   rollover_count: number;
+  private_to: string | null;
   created_by: string | null;
   created_at: string;
   categories?: Category | null;
